@@ -15,23 +15,18 @@
         <div id="chatTabs"></div>
         <div id="chatDisplay"></div>
         <div id="chatInput">
-          <input type="text" name="input" class="input" id="0">
+          <input type="text" name="input" maxlength="2000" class="input" id="0">
         </div>
       </div>
       <div id="addTabModal" class="hiddenModal">
       <div id="addTabModalClose">&times</div>
-        Enter tab`s name: <input type="text" id="addTabModalInput">
+        Enter tab`s name: <input type="text" maxlength="15" id="addTabModalInput">
       </div>
       <div id="addNameModal" class="animatedMain zoomIn">
-        Enter your name: <input type="text" id="addNameModalInput">
+        Enter your name: <input type="text" maxlength="80" id="addNameModalInput">
       </div>
 
-    <script src="js/vendor/jquery.js"></script>
-    <script src="js/socket.io.js"></script>
-    <script src="js/App.class.js"></script>
-    <script src="js/ChatTab.class.js"></script>
-    <script src="js/eventlisteners.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
     <script src="js/app.js"></script>
-    <script src="js/socket.js"></script>
   </body>
 </html>

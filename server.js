@@ -1,60 +1,37 @@
 'use strict';
 
-var express = require('express');
-var app = express();
-var server = require('http').Server(app); 
-var io = require('socket.io')(server); 
-var log4js = require('log4js');
-var logger = log4js.getLogger(); 
-var port = 1348; 
-logger.debug('Script has been started...');
-server.listen(port);
+const { createServer } = require('node:http');
+const express = require('express');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = createServer(app);
+const io = new Server(server, { maxHttpBufferSize: 16384 });
+const tabs = [{ name: 'Home', messages: [], tabId: 0 }];
 
 app.use(express.static(__dirname + '/public'));
-class ServerData{
-	constructor(){
-		this.tabs = [undefined];
-	}
-	addTab(name){
-		let a = new serverTab(name);
-		this.tabs.push(a);
-	}
-}
-var serverData = new ServerData();
-class serverTab{
-	constructor(name){
-		this.name = name ? name : 'Unknown Tab';
-		this.messages = [];
-		this.users = [];
-		this.tabId = serverData.tabs[0]!= undefined ? Number(serverData.tabs[serverData.tabs.length-1].tabId)+1 : 0;
-		this.oldMessageList = '';
-	}
-	addMessage(messag){
-		this.messages.push({name : messag.name, message : messag.message});
-	}
-}
 
+io.on('connection', socket => {
+  socket.emit('tabs', tabs);
 
-serverData.tabs[0] = new serverTab('Home');
+  socket.on('message', data => {
+    if (!data || !Number.isInteger(data.currentTab)) return;
+    const tab = tabs[data.currentTab];
+    if (!tab || typeof data.name !== 'string' || typeof data.message !== 'string') return;
+    if (!data.message.trim() || data.message.length > 2000 || data.name.length > 80) return;
 
-io.on('connection', function (socket) { 
-	socket.emit('tabs', serverData.tabs);
-  	logger.info('user connected to chat!');
+    tab.messages.push({ name: data.name, message: data.message });
+    if (tab.messages.length > 200) tab.messages.shift();
+    io.emit('newMessages', { data: tab.messages, currentTab: tab.tabId });
+  });
 
-  socket.on('message', function(msg){ 
-    logger.warn('-----------');
-    logger.warn('User: ' + msg.name + ' | Message: ' + msg.message);
-    logger.warn('Saving message and sending it to others');
-    serverData.tabs[msg.currentTab].addMessage(msg)
-    io.sockets.emit('newMessages', {data : serverData.tabs[msg.currentTab].messages, currentTab : msg.currentTab}); 
+  socket.on('newTab', data => {
+    if (!data || typeof data.tabName !== 'string' || tabs.length >= 100) return;
+    const name = data.tabName.trim();
+    if (!name || name.length >= 16 || tabs.some(tab => tab.name === name)) return;
+    tabs.push({ name, messages: [], tabId: tabs.length });
+    io.emit('tabs', tabs);
+  });
 });
 
-  socket.on('newTab', function(tab){ 
-    logger.warn('^^^^^^^^^^^^^^^^^^');
-    logger.warn('User: ' + tab.name + ' | New Tab: ' + tab.tabName);
-    logger.warn('<<<<<<<<<>>>>>>>>>');
-    serverData.addTab(tab.tabName);
-    socket.emit('tabs', serverData.tabs);
-    logger.info('Tabs have been updated');
-});
-});
+server.listen(process.env.PORT || 1348);
